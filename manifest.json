@@ -12,6 +12,7 @@
     {
       "matches": ["https://dashcraft.io/*"],
       "js": ["injectedscript.js"],
+      "css": ["modstyle.css"],
       "run_at": "document_start",
       "world": "MAIN"
     }
