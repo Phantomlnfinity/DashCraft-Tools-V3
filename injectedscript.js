@@ -11,6 +11,7 @@ async function loadGame() {
 	const scriptUrl = document.querySelector("script").src;
 	const scriptResponse = await fetch(scriptUrl);
 	let scriptText = await scriptResponse.text();
+	console.log(scriptText);
 
 	// get message function
 	const messageFunction = scriptText.match(/function (\w+)\(\w+,\w+\)\{let \w+=\w+\+\+;/)[1];
@@ -24,20 +25,69 @@ async function loadGame() {
 	scriptText = scriptText.replaceAll(/Math\.trunc\(([^.])*\.([xyz])\/15\)/g, '($1.$2/15).toFixed(2)'); // add decimals to position display
 	scriptText = scriptText.replace(/children:\[`Level `,([^]]*)\]/, 'children:[`Level `,$1.toFixed(2)]'); // replace level children with grid size
 
+	// use rotationAngle variable instead of hardcoded 90
+	scriptText = scriptText.replaceAll(/(\w+)\.yaw=(\w+)\(\w+\.yaw-90\)/g, '$1.yaw=$2($1.yaw-rotationAngle)')
+		.replace(/X: [^(]+\((\w+)[^Y]+Y: [^Z]+Z: [^}]+}/, '\$&   R: ${($1.yaw)}') // add rotation to display
+
+
+	// add E to rotate counterclockwise
+	scriptText = scriptText.replace(/else if\((\w+)\.keysDown.has\(`KeyR`\)[^=]+=[^=]+=(\w+)[^=]+=(\w+)[^M]+Modified\(\)\)\}/, `
+		else if ($1.keysDown.has('KeyE')) {
+			$2.yaw = $3($2.yaw + rotationAngle);
+			this.checkCursorCollisions();
+			Object.assign(this.editInitial, {
+				x: $2.x,
+				z: $2.z,
+				yaw: $2.yaw,
+			});
+			this.context.markModified();
+		}
+		else if ($1.keysDown.has('KeyR')) {
+			$2.yaw = $3($2.yaw - rotationAngle);
+			this.checkCursorCollisions();
+			Object.assign(this.editInitial, {
+				x: $2.x,
+				z: $2.z,
+				yaw: $2.yaw,
+			})
+			this.context.markModified();	
+		}
+	`) // add while selecting
+	scriptText = scriptText.replace(
+		/(let \w+=(\w+)\.keysDown\.has\(`KeyR`\))(;\w+&&\(\w+\.yaw=cx\(\w+.yaw)-(\w+)\)\);/, 
+		'$1||$2.keysDown.has(`KeyE`)$3+($2.keysDown.has(`KeyE`)?$4:-$4)));'
+	) // add while placing
+
 	// define gridSize and addGridSize function
 	scriptText += '\nlet gridSize = 15;';
 	scriptText += '\nfunction addGridSize(change) { let values = [1, 3, 5, 15, 30]; gridSize = values[Math.min(Math.max(values.indexOf(gridSize) + change, 0), values.length - 1)]; document.querySelector(".grid-size").textContent = gridSize; }';
 
+	// define rotation angle and addRotationAngle function
+	scriptText += '\nlet rotationAngle = 90;';
+	scriptText += '\nfunction addRotationAngle(change) {  let values = [1, 2, 3, 5, 6, 9, 10, 15, 18, 30, 45, 90, 180]; rotationAngle = values[Math.min(Math.max(values.indexOf(rotationAngle) + change, 0), values.length - 1)]; document.querySelector(".rotation-angle").textContent = rotationAngle; }';
+
+	// find editor menu
+	const lapStart = scriptText.slice(0, scriptText.indexOf(',{info:`A track with laps should only have a Start and not a Finish.`,')).lastIndexOf(',') - 2;
+	const lapEnd = scriptText.indexOf('children:`+`') + 20;
+	let lapInput = scriptText.slice(lapStart, lapEnd);
+
 	// add grid size option to menu
-	const start = scriptText.slice(0, scriptText.indexOf(',{info:`A track with laps should only have a Start and not a Finish.`,')).lastIndexOf(',') - 2;
-	const end = scriptText.indexOf('children:`+`') + 20;
-	let menuSection = scriptText.slice(start, end);
-	menuSection = menuSection.replace('laps-count', 'laps-count grid-size'); // add grid size class
-	menuSection = menuSection.replace('A track with laps should only have a Start and not a Finish.', 'Change grid size.'); // replace info
-	menuSection = menuSection.replace('children:`LAPS`', 'children:`GRID SIZE`'); // replace label
-	menuSection = menuSection.replaceAll(/[^.]\.addLaps\(/g, 'addGridSize('); // replace function name
-	menuSection = menuSection.replace('children:i===1?`no laps`:i', 'children:gridSize'); // switch value
-	scriptText = scriptText.insert(end, menuSection); // insert grid option
+	gridSizeInput = lapInput
+		.replace('laps-count', 'laps-count grid-size') // add grid size class
+		.replace('A track with laps should only have a Start and not a Finish.', 'Change grid size.') // replace info
+		.replace('children:`LAPS`', 'children:`GRID SIZE`') // replace label
+		.replaceAll(/[^.]\.addLaps\(/g, 'addGridSize(') // replace function name
+		.replace('children:i===1?`no laps`:i', 'children:gridSize') // switch value
+	scriptText = scriptText.insert(lapEnd, gridSizeInput); // insert grid option
+
+	// add rotation size option to menu
+	rotationAngleInput = lapInput
+		.replace('laps-count', 'laps-count rotation-angle') // add rotation size class
+		.replace('A track with laps should only have a Start and not a Finish.', 'Change rotation angle.') // replace info
+		.replace('children:`LAPS`', 'children:`ROTATION ANGLE`') // replace label
+		.replaceAll(/[^.]\.addLaps\(/g, 'addRotationAngle(') // replace function name
+		.replace('children:i===1?`no laps`:i', 'children:rotationAngle'); // switch value
+	scriptText = scriptText.insert(lapEnd, rotationAngleInput); // insert rotation size option
 
 
 	// find sign in and refresh function
