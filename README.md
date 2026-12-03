@@ -10,8 +10,12 @@ To install the extension, go to chrome://extensions and turn developer mode on i
 
 ### Account Switcher
 This allows you to switch to other accounts you've previously signed into from the main settings menu. From left to right, the buttons are: remove current account, copy current token, paste token(s) from clipboard.
-<img width="608" height="872" alt="image" src="https://github.com/user-attachments/assets/38482c90-8f40-42ae-b84e-9ba1d5b3dd88" />
+<p align="center"><img width="608" height="872" alt="image" src="https://github.com/user-attachments/assets/38482c90-8f40-42ae-b84e-9ba1d5b3dd88" /></p>
 
 ### Change Grid Size
-This option should show up on the settings menu when building.
-<img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/dc242f97-66df-4712-ae97-c118fec766c0" />
+This option should show up on the settings menu when building. Also adds decimals to position display.
+<p align="center"><img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/dc242f97-66df-4712-ae97-c118fec766c0" /></p>
+
+### Change Rotation Angle
+This option should also appear in the build settings menu. In addition, this adds a hotkey (E) to rotate counterclockwise and adds rotation to the position display.
+<p align="center"><img width="670" height="718" alt="image" style="display: block; margin: 0 auto;" src="https://github.com/user-attachments/assets/ba0a2711-86c4-4fb8-ae59-bcd2129c8756" /></p>
