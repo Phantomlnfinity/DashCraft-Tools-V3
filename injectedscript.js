@@ -98,20 +98,19 @@ async function loadGame() {
 	scriptText += '\nlet accounts = [];';
 	// account loading function
 	scriptText += 
-	`function loadAccounts() {
-		for (let token of JSON.parse(localStorage.getItem('tokens') ?? "[]")) {
-			if (!accounts.some(account => account.token === token)) {
-				accounts.push({
-					token,
-					name: "",
-				});
-			}
-		}
-		for (let account of accounts) {
-			fetch('https://api.dashcraft.io/account', {headers: {Authorization: account.token}})
+	`async function loadAccounts() {
+		let tokens = JSON.parse(localStorage.getItem('tokens'));
+		let fetches = [];
+		for (let i = 0; i < tokens.length; i++) {
+			let token = tokens[i];
+			fetches.push(fetch('https://api.dashcraft.io/account', {headers: {Authorization: token}})
 				.then(response => response.json())
-				.then(json => account.name = json.username);
+				.then(json => {return {token, id: json._id, name: json.username}})
+			);
 		}
+		accounts = (await Promise.all(fetches))
+			.filter((account, i) => !(accounts.slice(0,i).some(a => a.id === account.id)));
+		localStorage.setItem('tokens', JSON.stringify(accounts.map(account => account.token)));
 	}
 	loadAccounts();
 	`;
@@ -172,7 +171,6 @@ async function loadGame() {
 				onClick: async () => {
 					const clipboard = await navigator.clipboard.readText();
 					let tokens = clipboard.match(/\\w{36}\\.\\w{91}\\.[\\w\\-]{43}/g)?.filter(token => !accounts.some(account => account.token === token)) ?? [];
-					console.log(tokens);
 					const newAccounts = (await Promise.all(
 						tokens.map(token => 
 							fetch('https://api.dashcraft.io/account', {headers: {Authorization: 'Bearer ' + token}})
@@ -196,6 +194,89 @@ async function loadGame() {
 			}),
 			
 		]}),`);
+
+	// add paste track button
+	const createButtonMatch = scriptText.match(
+		/right:\(0,([A-Za-z_$][\w$]*)\.jsxs\)\(`button`,\{className:`menu-button`,onClick:([A-Za-z_$][\w$]*),children:\[\(0,\1\.jsx\)\(([A-Za-z_$][\w$]*),\{src:([A-Za-z_$][\w$]*),className:`menu-button-icon`\}\),`CREATE`\]\}\),/
+	);
+	const [, jsxsParent, createOnClick, iconComponent, createIcon] = createButtonMatch;
+	
+	scriptText = scriptText.replace(
+		createButtonMatch[0],
+		`right:(0,${jsxsParent}.jsxs)(\`div\`,{className:\`menu-button-group\`,style:{display:\`flex\`,gap:\`8px\`},children:[
+			(0,${jsxsParent}.jsxs)(\`button\`,{className:\`menu-button\`,onClick:${createOnClick},children:[(0,${jsxsParent}.jsx)(${iconComponent},{src:${createIcon},className:\`menu-button-icon\`}),\`CREATE\`]}),
+			(0,${jsxsParent}.jsxs)(\`button\`,{className:\`menu-button\`,onClick:async(event)=>{
+				const button = event.currentTarget;
+				const originalChildren = button.innerHTML;
+				button.disabled = true;
+				button.innerHTML = '<span class="spinner small"></span>PASTE';
+				try {
+					const clipboard = await navigator.clipboard.readText();
+					const id = clipboard.match(/\\b([0-9a-f]{24})\\b/)?.[0];
+					let json;
+					try {
+						json = JSON.parse(clipboard);
+						if (isArray(json)) json = {
+							"name": "",
+							"trackPieces": json,
+							"computedLinkedCheckpoints": [],
+							"screenshotCamera": {
+								"position": {
+									"x": 0,
+									"y": 80,
+									"z": 500
+								},
+								"yaw": 0,
+								"pitch": 0
+							},
+							"isPublic": false,
+							"shared": false,
+							"lapsCount": 0,
+							"editorVersion": 2,
+							"environmentId": 0,
+							"daytimeId": 0,
+							"drivingVersion": 2
+						};
+					} catch {}
+
+					if (!json && id) {
+						json = await fetch('https://cdn.dashcraft.io/v2/prod/track/' + id + '.json')
+							.then(response => response.json())
+							.catch(() => null);
+					}
+					if (!json) ${messageFunction}('error', 'No valid link or JSON found in clipboard.');
+					else {
+						json.name ??= "";
+						json.trackPieces ??= [];
+						json.computedLinkedCheckpoints ??= [];
+						json.screenshotCamera ??= {position: {x: 0, y: 80, z: 500}, yaw: 0, pitch: 0};
+						json.shared ??= false;
+						json.isPublic = false;
+						json.shared = true; // no downside to sharing
+						json.lapsCount ??= 0;
+						json.editorVersion = 2;
+						json.environmentId ??= 0;
+						json.daytimeId ??= 1;
+						json.drivingVersion = 2;
+
+						await fetch('https://api.dashcraft.io/tracks', {
+							method: "POST",
+							headers: {
+								'Authorization': 'Bearer ' + localStorage.getItem('token'),
+								'Content-Type': 'application/json'
+							},
+							body: JSON.stringify(json)
+						})
+							.then(() => e.reload())
+							.catch((e) => ${messageFunction}('error', 'Error when creating track: ' + e));
+					}
+				} finally {
+					button.disabled = false;
+					button.innerHTML = originalChildren;
+				}
+			},children:[(0,${jsxsParent}.jsx)(${iconComponent},{src:${createIcon},className:\`menu-button-icon\`}),\`PASTE\`]})
+		]}),`
+	);
 
 	// function exports
 	scriptText += `const message = ${messageFunction};`;
