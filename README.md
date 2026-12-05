@@ -18,4 +18,8 @@ This option should show up on the settings menu when building. Also adds decimal
 
 ### Change Rotation Angle
 This option should also appear in the build settings menu. In addition, this adds a hotkey (E) to rotate counterclockwise and adds rotation to the position display.
-<p align="center"><img width="670" height="718" alt="image" style="display: block; margin: 0 auto;" src="https://github.com/user-attachments/assets/ba0a2711-86c4-4fb8-ae59-bcd2129c8756" /></p>
+<p align="center"><img width="670" height="718" alt="image" src="https://github.com/user-attachments/assets/ba0a2711-86c4-4fb8-ae59-bcd2129c8756" /></p>
+
+### Import Track
+Pressing the new 'PASTE' button in the build menu will import a track from your clipboard, using either JSON or a link.
+<p align="center"><img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/5f155809-9630-473f-8ca2-e022598fb9de" /></p>
